@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SIEVE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:#1A1A2E; --pass:#4ECDC4; --fail:#FF6B6B;
+    --neutral:#F7F7F2; --accent:#FFE66D; --mid:#8888A0; --card-bg:#FFFFFF;
+    --mono:'DM Mono','Courier New',monospace;
+    --sans:'Space Grotesk',system-ui,sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;margin:0;overflow:hidden;}
+  body{font-family:var(--sans);background:var(--neutral);color:var(--ink);display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none;}
+
+  /* ── HEADER ── */
+  #header{width:100%;max-width:420px;padding:20px 24px 0;display:flex;align-items:center;justify-content:space-between;}
+  .wordmark{font-family:var(--mono);font-size:22px;font-weight:500;letter-spacing:.12em;color:var(--ink);}
+  .wordmark span{color:var(--pass);}
+  #header-pips{display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+  #header-pips-label{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mid);}
+  #pips{display:flex;gap:6px;align-items:center;}
+  .pip{width:9px;height:9px;border-radius:50%;background:var(--ink);transition:background .3s,transform .3s;}
+  .pip.gone{background:var(--fail);transform:scale(.65);}
+
+  /* ── EXAMPLES ── */
+  #examples-strip{width:100%;max-width:420px;padding:16px 24px 0;display:flex;gap:8px;}
+  .ex-col{display:flex;flex-direction:column;gap:3px;}
+  .ex-label{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mid);}
+  .example-chip{display:flex;align-items:center;gap:6px;border-radius:7px;padding:5px 10px;font-family:var(--mono);font-size:12px;font-weight:500;letter-spacing:.05em;}
+  .example-chip.pass-ex{background:rgba(78,205,196,.14);color:var(--pass);border:1.5px solid rgba(78,205,196,.28);}
+  .example-chip.fail-ex{background:rgba(255,107,107,.10);color:var(--fail);border:1.5px solid rgba(255,107,107,.22);}
+
+  /* ── TRAIL ── */
+  #trail{width:100%;max-width:420px;padding:12px 24px 0;display:flex;flex-wrap:wrap;gap:5px;min-height:32px;}
+  .trail-chip{font-family:var(--mono);font-size:11px;font-weight:500;padding:3px 8px;border-radius:4px;letter-spacing:.04em;animation:chipIn .22s cubic-bezier(.2,1.3,.4,1);}
+  .trail-chip.correct-pass{background:var(--pass);color:#fff;}
+  .trail-chip.correct-fail{background:var(--fail);color:#fff;}
+  .trail-chip.wrong-pass{background:transparent;color:var(--pass);border:1.5px solid var(--pass);}
+  .trail-chip.wrong-fail{background:transparent;color:var(--fail);border:1.5px solid var(--fail);}
+  @keyframes chipIn{from{transform:scale(.5);opacity:0;}to{transform:scale(1);opacity:1;}}
+
+  /* ── STAGE ── */
+  #stage{width:100%;max-width:420px;flex:1 1 auto;display:flex;align-items:center;justify-content:center;padding:10px 24px;position:relative;overflow:hidden;}
+  #card{width:100%;background:var(--card-bg);border-radius:20px;padding:36px 28px;text-align:center;box-shadow:0 8px 40px rgba(26,26,46,.10),0 2px 8px rgba(26,26,46,.06);}
+  #card.shake{animation:shake .38s cubic-bezier(.36,.07,.19,.97);}
+  @keyframes shake{10%,90%{transform:translateX(-3px)}20%,80%{transform:translateX(5px)}30%,50%,70%{transform:translateX(-5px)}40%,60%{transform:translateX(5px)}}
+  #card.slide-pass{animation:slidePass .3s cubic-bezier(.4,0,.2,1) forwards;}
+  @keyframes slidePass{to{transform:translateX(-130%);opacity:0;}}
+  #card.slide-fail-anim{animation:slideFailAnim .3s cubic-bezier(.4,0,.2,1) forwards;}
+  @keyframes slideFailAnim{to{transform:translateX(130%);opacity:0;}}
+  #card.enter{animation:cardEnter .32s cubic-bezier(.2,1.1,.4,1);}
+  @keyframes cardEnter{from{transform:translateX(55px);opacity:0;}to{transform:none;opacity:1;}}
+  .card-eyebrow{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mid);margin-bottom:14px;}
+  #word-display{font-family:var(--mono);font-size:clamp(28px,8vw,46px);font-weight:500;letter-spacing:.08em;color:var(--ink);line-height:1;margin-bottom:6px;}
+  .swipe-hints{display:flex;justify-content:space-between;align-items:center;margin-top:26px;}
+  .swipe-hint{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;}
+  .swipe-hint.left{color:var(--fail);}
+  .swipe-hint.right{color:var(--pass);}
+
+  /* ── ACTIONS ── */
+  #actions{width:100%;max-width:420px;padding:0 24px;display:flex;flex-direction:column;gap:9px;}
+  #btn-row{display:flex;gap:9px;}
+  .btn{flex:1;border:none;border-radius:14px;padding:15px 12px;font-family:var(--sans);font-size:14px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:transform .1s ease;}
+  .btn:active{transform:scale(.97);}
+  .btn-fail{background:var(--fail);color:#fff;}
+  .btn-pass{background:var(--pass);color:#fff;}
+  #btn-guess{width:100%;background:var(--accent);color:var(--ink);border:none;border-radius:14px;padding:15px 12px;font-family:var(--sans);font-size:14px;font-weight:700;letter-spacing:.02em;cursor:pointer;transition:transform .1s ease,opacity .2s ease;}
+  #btn-guess:active{transform:scale(.97);}
+  #btn-guess.locked{opacity:.3;cursor:default;pointer-events:none;}
+  #btn-guess .lock-label{font-size:10px;font-weight:500;opacity:.7;display:block;margin-top:1px;letter-spacing:.04em;}
+  #bottom-pad{height:calc(14px + env(safe-area-inset-bottom));flex:0 0 auto;}
+
+  /* ── OVERLAYS ── */
+  .overlay{position:fixed;inset:0;background:rgba(26,26,46,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:24px;z-index:100;animation:fadeIn .2s ease;}
+  @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+  .overlay-box{background:var(--card-bg);border-radius:24px;padding:28px 24px;width:100%;max-width:380px;box-shadow:0 24px 80px rgba(26,26,46,.3);animation:riseIn .28s cubic-bezier(.2,1.1,.4,1);}
+  @keyframes riseIn{from{transform:translateY(18px);opacity:0;}to{transform:none;opacity:1;}}
+  .overlay-eyebrow{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mid);margin-bottom:5px;}
+  .overlay-title{font-size:23px;font-weight:700;color:var(--ink);margin-bottom:5px;line-height:1.15;}
+  .overlay-body{font-size:13px;color:var(--mid);line-height:1.55;margin-bottom:18px;}
+  .overlay-body strong{color:var(--ink);}
+  #guess-input{width:100%;font-family:var(--mono);font-size:14px;border:2px solid rgba(26,26,46,.12);border-radius:12px;padding:13px 14px;color:var(--ink);background:var(--neutral);outline:none;margin-bottom:10px;transition:border-color .15s ease;}
+  #guess-input:focus{border-color:var(--ink);}
+  #loading-indicator{display:none;font-size:11px;color:var(--mid);font-weight:500;text-align:center;padding:2px 0;letter-spacing:.04em;margin-bottom:8px;}
+  #validator-feedback{font-size:13px;font-weight:500;line-height:1.5;min-height:18px;margin-bottom:14px;color:var(--mid);transition:color .2s ease;}
+  #validator-feedback.correct{color:var(--pass);}
+  #validator-feedback.close{color:#F4A261;}
+  #validator-feedback.wrong{color:var(--fail);}
+  .overlay-actions{display:flex;gap:9px;}
+  .overlay-btn{flex:1;border:none;border-radius:12px;padding:13px;font-family:var(--sans);font-size:14px;font-weight:700;cursor:pointer;transition:transform .1s ease;}
+  .overlay-btn:active{transform:scale(.97);}
+  .overlay-btn-primary{background:var(--ink);color:#fff;}
+  .overlay-btn-secondary{background:rgba(26,26,46,.08);color:var(--ink);}
+
+  /* cracked state */
+  #overlay-guess.cracked .overlay-title{color:var(--pass);}
+  #overlay-guess.cracked #guess-input{display:none;}
+  #overlay-guess.cracked #loading-indicator{display:none!important;}
+  #overlay-guess.cracked .overlay-actions{display:none;}
+  #overlay-guess.cracked #validator-feedback{display:none;}
+  #overlay-guess.cracked .overlay-eyebrow{display:none;}
+  #btn-see-result{display:none;width:100%;border:none;border-radius:12px;padding:15px;font-family:var(--sans);font-size:15px;font-weight:700;background:var(--pass);color:#fff;cursor:pointer;transition:transform .1s ease;margin-top:4px;}
+  #btn-see-result:active{transform:scale(.97);}
+  #overlay-guess.cracked #btn-see-result{display:block;}
+
+  /* result screen */
+  .result-rule{font-family:var(--mono);font-size:13px;font-weight:400;background:var(--neutral);border-radius:12px;padding:13px 14px;color:var(--ink);margin-bottom:16px;line-height:1.6;}
+  .result-rule .rl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mid);display:block;margin-bottom:5px;}
+  .share-grid{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;}
+  .share-pip{width:24px;height:24px;border-radius:5px;}
+  .share-pip.pp{background:var(--pass);}
+  .share-pip.fp{background:var(--fail);}
+  .share-pip.wp-pass{background:transparent;border:2px solid var(--pass);}
+  .share-pip.wp-fail{background:transparent;border:2px solid var(--fail);}
+  .share-pip.gp{background:var(--accent);}
+  .share-pip.burned{background:var(--fail);opacity:.45;}
+  .tomorrow-note{font-size:12px;color:var(--mid);text-align:center;margin-top:4px;font-weight:500;}
+
+  /* ── PLAYTEST SWITCHER ── */
+  #pt-bar{width:100%;max-width:420px;padding:8px 24px 0;display:flex;gap:5px;}
+  .pt-btn{flex:1;border:2px solid rgba(26,26,46,.10);border-radius:9px;padding:6px 2px;background:transparent;font-family:var(--sans);font-size:10px;font-weight:700;color:var(--mid);cursor:pointer;transition:all .15s ease;letter-spacing:.03em;}
+  .pt-btn.active{border-color:var(--ink);color:var(--ink);background:rgba(26,26,46,.04);}
+  .pt-btn.solved{border-color:var(--pass);color:var(--pass);}
+  .pt-btn.failed{border-color:var(--fail);color:var(--fail);}
+  #pt-label{width:100%;max-width:420px;padding:4px 24px 0;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mid);}
+
+  /* feedback button on result */
+  #btn-feedback{display:block;width:100%;border:2px solid rgba(26,26,46,.12);border-radius:12px;padding:12px;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--mid);background:transparent;cursor:pointer;margin-top:8px;transition:all .15s ease;text-decoration:none;text-align:center;}
+  #btn-feedback:hover{border-color:var(--ink);color:var(--ink);}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="wordmark">S<span>I</span>EVE</div>
+  <div id="header-pips">
+    <div id="header-pips-label">chances</div>
+    <div id="pips"></div>
+  </div>
+</div>
+
+<div id="pt-label">Playtest — pick a puzzle</div>
+<div id="pt-bar"></div>
+
+<div id="examples-strip"></div>
+<div id="trail"></div>
+
+<div id="stage">
+  <div id="card">
+    <div class="card-eyebrow">Does this word pass through?</div>
+    <div id="word-display">—</div>
+    <div class="swipe-hints">
+      <div class="swipe-hint left">← No</div>
+      <div class="swipe-hint right">Yes →</div>
+    </div>
+  </div>
+</div>
+
+<div id="actions">
+  <div id="btn-row">
+    <button class="btn btn-fail" id="btn-no">✕  No</button>
+    <button class="btn btn-pass" id="btn-yes">✓  Yes</button>
+  </div>
+  <button id="btn-guess" class="locked">
+    Guess the rule
+    <span class="lock-label" id="guess-lock-label">See 3 words first</span>
+  </button>
+</div>
+<div id="bottom-pad"></div>
+
+<!-- GUESS OVERLAY -->
+<div class="overlay" id="overlay-guess" style="display:none">
+  <div class="overlay-box">
+    <div class="overlay-eyebrow">State the rule</div>
+    <div class="overlay-title" id="guess-title">What's the sieve?</div>
+    <div class="overlay-body" id="guess-body">Describe the secret rule in your own words.<br><strong>A wrong guess costs one chance.</strong></div>
+    <input type="text" id="guess-input" placeholder="words that…" maxlength="140" autocomplete="off" autocorrect="off" spellcheck="false">
+    <div id="loading-indicator">Checking…</div>
+    <div id="validator-feedback"></div>
+    <div class="overlay-actions">
+      <button class="overlay-btn overlay-btn-secondary" id="btn-cancel-guess">Cancel</button>
+      <button class="overlay-btn overlay-btn-primary" id="btn-submit-guess">Submit</button>
+    </div>
+    <button id="btn-see-result">See result →</button>
+  </div>
+</div>
+
+<!-- RESULT OVERLAY -->
+<div class="overlay" id="overlay-result" style="display:none">
+  <div class="overlay-box">
+    <div id="result-eyebrow" class="overlay-eyebrow"></div>
+    <div id="result-title" class="overlay-title"></div>
+    <div id="result-body" class="overlay-body"></div>
+    <div class="result-rule"><span class="rl">The rule was</span><span id="result-rule-text"></span></div>
+    <div class="share-grid" id="share-grid"></div>
+    <div class="overlay-actions">
+      <button class="overlay-btn overlay-btn-secondary" id="btn-copy">Copy result</button>
+      <button class="overlay-btn overlay-btn-primary" id="btn-next-puzzle">Next puzzle</button>
+    </div>
+    <a id="btn-feedback" href="#" target="_blank" rel="noopener">Leave feedback →</a>
+  </div>
+</div>
+
+<script>
+// ── PUZZLES ──────────────────────────────────────────────────
+// 10 curated rules, rotate daily by date index
+const PUZZLES = [
+  {
+    rule:     "Only words that spell a new word backwards",
+    short:    "reversed spelling is a real word",
+    examples: { pass:"STAB", fail:"CRANE" },
+    // STAB→BATS  CRANE→ENARC (not a word)
+    words: [
+      {w:"LOOT",  pass:true },   // TOOL
+      {w:"BLEND", pass:false},
+      {w:"RATS",  pass:true },   // STAR
+      {w:"FROST", pass:false},
+      {w:"SWAP",  pass:true },   // PAWS
+      {w:"TORCH", pass:false},
+      {w:"EVIL",  pass:true },   // LIVE
+      {w:"CLIMB", pass:false},
+      {w:"STOP",  pass:true },   // POTS
+      {w:"GRAIN", pass:false},
+      {w:"EDIT",  pass:true },   // TIDE
+      {w:"PROUD", pass:false},
+    ]
+  },
+  {
+    rule:     "Only words that contain a number hidden inside them",
+    short:    "a number hidden inside the word",
+    examples: { pass:"STONE", fail:"BLEND" },
+    // STONE contains ONE  BLEND contains nothing
+    words: [
+      {w:"OFTEN",  pass:true },   // TEN
+      {w:"GRACE",  pass:false},
+      {w:"SIXTY",  pass:true },   // SIX
+      {w:"FROST",  pass:false},
+      {w:"ATONE",  pass:true },   // ONE
+      {w:"SHELF",  pass:false},
+      {w:"THRONE", pass:true },   // ONE (thrONE)
+      {w:"CRISP",  pass:false},
+      {w:"TONE",   pass:true },   // ONE
+      {w:"KNIGHT", pass:false},
+      {w:"FORTE",  pass:false},
+      {w:"PLENTY", pass:false},
+    ]
+  },
+  {
+    rule:     "Only words where every vowel is the same letter",
+    short:    "all vowels identical",
+    examples: { pass:"STRESS", fail:"BRIDGE" },
+    // STRESS has only E  BRIDGE has I and E
+    words: [
+      {w:"VOODOO",  pass:true },   // O,O,O,O
+      {w:"PLANET",  pass:false},   // A,E
+      {w:"PEPPER",  pass:true },   // E,E
+      {w:"CANDLE",  pass:false},   // A,E
+      {w:"REPLETE", pass:true },   // E,E,E
+      {w:"STOLEN",  pass:false},   // O,E
+      {w:"ENTENTE", pass:true },   // E,E,E,E
+      {w:"FILTER",  pass:false},   // I,E
+      {w:"CREED",   pass:true },   // E,E
+      {w:"POCKET",  pass:false},   // O,E
+      {w:"VENOM",   pass:false},   // E,O
+      {w:"FORMAL",  pass:false},   // O,A
+    ]
+  },
+  {
+    rule:     "Only words that are also a common first name",
+    short:    "also a common first name",
+    examples: { pass:"JADE", fail:"FROST" },
+    words: [
+      {w:"FLORA",  pass:true },
+      {w:"STORM",  pass:false},
+      {w:"MILES",  pass:true },
+      {w:"GRAVEL", pass:false},
+      {w:"DAWN",   pass:true },
+      {w:"BRANCH", pass:false},
+      {w:"LANCE",  pass:true },
+      {w:"CRISP",  pass:false},
+      {w:"AMBER",  pass:true },
+      {w:"QUARTZ", pass:false},
+      {w:"GRANT",  pass:true },
+      {w:"FLINCH", pass:false},
+    ]
+  },
+  {
+    rule:     "Only words that read the same forwards and backwards",
+    short:    "palindromes",
+    examples: { pass:"LEVEL", fail:"STORM" },
+    words: [
+      {w:"CIVIC",  pass:true },
+      {w:"BLEND",  pass:false},
+      {w:"RADAR",  pass:true },
+      {w:"PLANET", pass:false},
+      {w:"MADAM",  pass:true },
+      {w:"FROST",  pass:false},
+      {w:"REFER",  pass:true },
+      {w:"CRIMP",  pass:false},
+      {w:"ROTOR",  pass:true },
+      {w:"GRACE",  pass:false},
+      {w:"KAYAK",  pass:true },
+      {w:"TORCH",  pass:false},
+    ]
+  },
+  {
+    rule:     "Only words that become a new word when you remove the first letter",
+    short:    "removing first letter makes a new word",
+    examples: { pass:"BRAND", fail:"CRANE" },
+    // BRAND→RAND  CRANE→RANE (not a word)
+    words: [
+      {w:"PLATE",  pass:true },   // LATE
+      {w:"TORCH",  pass:false},   // ORCH — no
+      {w:"CHEAT",  pass:true },   // HEAT
+      {w:"FROST",  pass:false},   // ROST — no
+      {w:"SMILE",  pass:true },   // MILE
+      {w:"BLEND",  pass:false},   // LEND — wait, LEND is a word! swap
+      {w:"SCAR",   pass:true },   // CAR
+      {w:"CRIMP",  pass:false},   // RIMP — no
+      {w:"STRAP",  pass:true },   // TRAP
+      {w:"STORM",  pass:false},   // TORM — no
+      {w:"BLIGHT", pass:true },   // LIGHT
+      {w:"QUARTZ", pass:false},   // UARTZ — no
+    ]
+    // NOTE: BLEND→LEND is a valid word — replace BLEND fail with CRISP
+  },
+  {
+    rule:     "Only words made of two smaller words joined together",
+    short:    "two real words joined together",
+    examples: { pass:"BEDROOM", fail:"PLANET" },
+    // BEDROOM=BED+ROOM  PLANET=PL+ANET (neither is a word)
+    words: [
+      {w:"KEYBOARD", pass:true },   // KEY+BOARD
+      {w:"THUNDER",  pass:false},
+      {w:"RAINFALL", pass:true },   // RAIN+FALL
+      {w:"FINGER",   pass:false},
+      {w:"STARFISH", pass:true },   // STAR+FISH
+      {w:"CASTLE",   pass:false},
+      {w:"FOOTBALL", pass:true },   // FOOT+BALL
+      {w:"ORANGE",   pass:false},
+      {w:"DAYLIGHT", pass:true },   // DAY+LIGHT
+      {w:"FOREST",   pass:false},
+      {w:"DOORSTEP", pass:true },   // DOOR+STEP
+      {w:"CARPET",   pass:false},
+    ]
+  },
+  {
+    rule:     "Only words that rhyme with a color",
+    short:    "rhymes with a color",
+    examples: { pass:"BED", fail:"STORM" },
+    // BED rhymes with RED  STORM rhymes with nothing
+    words: [
+      {w:"FLEW",   pass:true },   // BLUE
+      {w:"BRIDGE", pass:false},
+      {w:"KEEN",   pass:true },   // GREEN
+      {w:"PLANET", pass:false},
+      {w:"NIGHT",  pass:true },   // WHITE
+      {w:"FROST",  pass:false},
+      {w:"BACK",   pass:true },   // BLACK
+      {w:"CRIMP",  pass:false},
+      {w:"BREAD",  pass:true },   // RED
+      {w:"CASTLE", pass:false},
+      {w:"BRIGHT", pass:true },   // WHITE
+      {w:"WANDER", pass:false},
+    ]
+  },
+  {
+    rule:     "Only words that have a body part hidden inside them",
+    short:    "body part hidden inside the word",
+    examples: { pass:"LEARN", fail:"BRIDGE" },
+    // LEARN contains EAR  BRIDGE contains no body part
+    words: [
+      {w:"WHIP",   pass:true },   // HIP
+      {w:"FROST",  pass:false},
+      {w:"TRIBE",  pass:true },   // RIB
+      {w:"STORM",  pass:false},
+      {w:"FARM",   pass:true },   // ARM
+      {w:"BLEND",  pass:false},
+      {w:"SLIP",   pass:true },   // LIP
+      {w:"CRIMP",  pass:false},
+      {w:"CHARM",  pass:true },   // ARM
+      {w:"TORCH",  pass:false},
+      {w:"TULIP",  pass:true },   // LIP
+      {w:"QUEST",  pass:false},
+    ]
+  },
+  {
+    rule:     "Only words that sound identical to a completely different word",
+    short:    "sounds identical to a different word",
+    examples: { pass:"SAIL", fail:"STORM" },
+    // SAIL sounds like SALE  STORM has no homophone
+    words: [
+      {w:"KNOT",   pass:true },   // NOT
+      {w:"BRIDGE", pass:false},
+      {w:"BARE",   pass:true },   // BEAR
+      {w:"FROST",  pass:false},
+      {w:"FLOUR",  pass:true },   // FLOWER
+      {w:"CRIMP",  pass:false},
+      {w:"KNIGHT", pass:true },   // NIGHT
+      {w:"STORM",  pass:false},
+      {w:"SCENE",  pass:true },   // SEEN
+      {w:"PLANET", pass:false},
+      {w:"HEEL",   pass:true },   // HEAL
+      {w:"CASTLE", pass:false},
+    ]
+  },
+];
+
+// Fix puzzle 5 (remove first letter): BLEND→LEND is valid, swap for CRISP
+PUZZLES[5].words[5] = {w:"CRISP", pass:false};  // RISP — not a word ✓
+
+// ── STATE ────────────────────────────────────────────────────
+const MAX_MISTAKES     = 4;
+const MIN_BEFORE_GUESS = 3;
+const FORM_URL         = "https://docs.google.com/forms/d/e/1FAIpQLSc8DnTmt43DNYT0mHRl8jIvMWG07Vh7Jb0w2dV6QNW65Sx_fw/viewform?usp=publish-editor";
+
+let currentIdx  = 0;
+let puzzleStates = {}; // idx -> 'solved' | 'failed'
+let puzzle, wordQueue, wordIndex;
+let mistakes, tapCount, history;
+let gameOver   = false;
+let pendingWin = false;
+
+function init(idx) {
+  currentIdx = (idx !== undefined) ? idx : 0;
+  puzzle     = PUZZLES[currentIdx];
+  wordQueue  = puzzle.words.slice();
+  wordIndex  = 0;
+  mistakes   = 0;
+  tapCount   = 0;
+  history    = [];
+  gameOver   = false;
+  pendingWin = false;
+
+  document.getElementById('trail').innerHTML               = '';
+  document.getElementById('overlay-result').style.display  = 'none';
+  document.getElementById('overlay-guess').style.display   = 'none';
+  document.getElementById('overlay-guess').classList.remove('cracked');
+  document.getElementById('guess-title').textContent       = "What's the sieve?";
+  document.getElementById('guess-body').innerHTML          = "Describe the secret rule in your own words.<br><strong>A wrong guess costs one chance.</strong>";
+  document.getElementById('guess-input').value             = '';
+  document.getElementById('validator-feedback').textContent = '';
+  document.getElementById('validator-feedback').className    = '';
+  document.getElementById('loading-indicator').style.display = 'none';
+
+  buildPips();
+  buildExamples();
+  buildPuzzleBar();
+  updateGuessButton();
+  showWord(true);
+}
+
+// ── PUZZLE BAR ───────────────────────────────────────────────
+function buildPuzzleBar() {
+  const bar = document.getElementById('pt-bar');
+  bar.innerHTML = '';
+  PUZZLES.forEach((_, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'pt-btn';
+    btn.textContent = i + 1;
+    btn.dataset.idx = i;
+    if (i === currentIdx)              btn.classList.add('active');
+    if (puzzleStates[i] === 'solved')  btn.classList.add('solved');
+    if (puzzleStates[i] === 'failed')  btn.classList.add('failed');
+    btn.addEventListener('click', () => { if (i !== currentIdx) init(i); });
+    bar.appendChild(btn);
+  });
+}
+
+// ── EXAMPLES ─────────────────────────────────────────────────
+function buildExamples() {
+  document.getElementById('examples-strip').innerHTML = `
+    <div class="ex-col">
+      <span class="ex-label">Passes through</span>
+      <div class="example-chip pass-ex">✓&nbsp;&nbsp;${puzzle.examples.pass}</div>
+    </div>
+    <div class="ex-col">
+      <span class="ex-label">Caught by sieve</span>
+      <div class="example-chip fail-ex">✕&nbsp;&nbsp;${puzzle.examples.fail}</div>
+    </div>`;
+}
+
+// ── PIPS ─────────────────────────────────────────────────────
+function buildPips() {
+  const el = document.getElementById('pips');
+  el.innerHTML = '';
+  for (let i = 0; i < MAX_MISTAKES; i++) {
+    const p = document.createElement('div');
+    p.className = 'pip'; p.id = `pip-${i}`;
+    el.appendChild(p);
+  }
+}
+function burnPip() {
+  const pip = document.getElementById(`pip-${MAX_MISTAKES - mistakes}`);
+  if (pip) pip.classList.add('gone');
+}
+
+// ── WORD DISPLAY ─────────────────────────────────────────────
+function showWord(first = false) {
+  if (wordIndex >= wordQueue.length) {
+    endGame(false, 'words exhausted');
+    return;
+  }
+  const entry = wordQueue[wordIndex];
+  document.getElementById('word-display').textContent = entry.w;
+  const card = document.getElementById('card');
+  if (!first) {
+    card.className = '';
+    void card.offsetWidth;
+    card.classList.add('enter');
+  } else {
+    card.className = '';
+  }
+}
+
+// ── TAPPING ──────────────────────────────────────────────────
+function tap(playerSaysPass) {
+  if (gameOver) return;
+  const entry   = wordQueue[wordIndex];
+  const correct = playerSaysPass === entry.pass;
+  const card    = document.getElementById('card');
+
+  tapCount++;
+  history.push({ word: entry.w, correct, playerSaysPass, actualPass: entry.pass });
+  addTrailChip(entry.w, correct, entry.pass);
+  updateGuessButton();
+
+  if (!correct) {
+    mistakes++;
+    burnPip();
+    card.classList.add('shake');
+    setTimeout(() => {
+      card.classList.remove('shake');
+      if (mistakes >= MAX_MISTAKES) { endGame(false, 'out of chances'); return; }
+      card.classList.add('slide-fail-anim');
+      setTimeout(() => { wordIndex++; showWord(); }, 300);
+    }, 380);
+  } else {
+    card.classList.add('slide-pass');
+    setTimeout(() => { wordIndex++; showWord(); }, 300);
+  }
+}
+
+// ── TRAIL ────────────────────────────────────────────────────
+function addTrailChip(word, correct, actualPass) {
+  const trail = document.getElementById('trail');
+  const chip  = document.createElement('div');
+  let cls;
+  if ( correct &&  actualPass) cls = 'correct-pass';
+  if ( correct && !actualPass) cls = 'correct-fail';
+  if (!correct &&  actualPass) cls = 'wrong-pass';
+  if (!correct && !actualPass) cls = 'wrong-fail';
+  chip.className = `trail-chip ${cls}`;
+  chip.textContent = word;
+  trail.appendChild(chip);
+}
+
+// ── GUESS BUTTON ─────────────────────────────────────────────
+function updateGuessButton() {
+  const btn = document.getElementById('btn-guess');
+  const lbl = document.getElementById('guess-lock-label');
+  const rem = Math.max(0, MIN_BEFORE_GUESS - tapCount);
+  if (rem > 0) {
+    btn.classList.add('locked');
+    lbl.textContent = `See ${rem} more word${rem !== 1 ? 's' : ''} first`;
+  } else {
+    btn.classList.remove('locked');
+    lbl.textContent = '';
+  }
+}
+
+// ── GUESS OVERLAY ────────────────────────────────────────────
+function openGuess() {
+  if (gameOver) return;
+  document.getElementById('validator-feedback').textContent = '';
+  document.getElementById('validator-feedback').className  = '';
+  document.getElementById('guess-input').value = '';
+  document.getElementById('overlay-guess').style.display = 'flex';
+  setTimeout(() => document.getElementById('guess-input').focus(), 280);
+}
+function closeGuess() {
+  document.getElementById('overlay-guess').classList.remove('cracked');
+  document.getElementById('overlay-guess').style.display = 'none';
+}
+
+async function submitGuess() {
+  const input     = document.getElementById('guess-input');
+  const feedback  = document.getElementById('validator-feedback');
+  const loading   = document.getElementById('loading-indicator');
+  const submitBtn = document.getElementById('btn-submit-guess');
+  const guess     = input.value.trim();
+  if (!guess) return;
+
+  loading.style.display = 'block';
+  feedback.textContent  = '';
+  feedback.className    = '';
+  submitBtn.disabled    = true;
+
+  let verdict = 'WRONG', message = '';
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 80,
+        system: `You validate guesses for a word puzzle called SIEVE. Players deduce a secret rule by watching words pass or fail.
+
+Respond ONLY in this exact JSON (no markdown):
+{"verdict":"CORRECT|CLOSE|WRONG","message":"one short sentence, max 12 words"}
+
+CORRECT = genuinely captures the rule, even with different wording.
+CLOSE = right concept but vague or missing a key nuance.
+WRONG = meaningfully incorrect.
+
+CRITICAL: For CLOSE and WRONG, never hint at or reveal the actual rule. Only generic directional feedback: "Not quite — keep testing words." / "Getting warmer — be more specific."`,
+        messages: [{role:"user", content:`Real rule: "${puzzle.rule}"\nPlayer guessed: "${guess}"\nJSON verdict:`}]
+      })
+    });
+    const data   = await res.json();
+    const raw    = (data.content?.[0]?.text || '').replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(raw);
+    verdict = parsed.verdict || 'WRONG';
+    message = parsed.message || '';
+  } catch(e) {
+    // Offline fallback — generic, no hints
+    const ruleWords = puzzle.short.toLowerCase().split(' ').filter(w => w.length > 3);
+    const hits      = ruleWords.filter(w => guess.toLowerCase().includes(w));
+    if (hits.length >= 2)      { verdict = 'CORRECT'; message = 'That captures it exactly.'; }
+    else if (hits.length >= 1) { verdict = 'CLOSE';   message = 'Getting warmer — be more specific.'; }
+    else                       { verdict = 'WRONG';   message = 'Not quite — keep testing words.'; }
+  }
+
+  loading.style.display = 'none';
+  submitBtn.disabled    = false;
+  feedback.className    = verdict.toLowerCase();
+  feedback.textContent  = message;
+
+  if (verdict === 'CORRECT') {
+    pendingWin = true;
+    document.getElementById('overlay-guess').classList.add('cracked');
+    document.getElementById('guess-title').textContent  = 'You cracked it.';
+    document.getElementById('guess-body').innerHTML = 'Ready to see how you did?';
+  } else {
+    mistakes++;
+    burnPip();
+    if (mistakes >= MAX_MISTAKES) {
+      setTimeout(() => { closeGuess(); endGame(false, 'out of chances'); }, 950);
+    }
+  }
+}
+
+// ── END GAME ─────────────────────────────────────────────────
+function endGame(won, reason) {
+  if (gameOver) return;
+  gameOver = true;
+  puzzleStates[currentIdx] = won ? 'solved' : 'failed';
+  buildPuzzleBar();
+
+  document.getElementById('result-rule-text').textContent = puzzle.rule;
+  document.getElementById('result-eyebrow').textContent   = won ? 'Sieved ✦' : 'Caught out';
+
+  if (won) {
+    document.getElementById('result-title').textContent = `Cracked in ${tapCount} word${tapCount !== 1 ? 's' : ''}`;
+    const spare = MAX_MISTAKES - mistakes;
+    document.getElementById('result-body').innerHTML = `<strong>${spare} chance${spare !== 1 ? 's' : ''}</strong> to spare.`;
+  } else {
+    document.getElementById('result-title').textContent = 'The rule holds';
+    document.getElementById('result-body').innerHTML = reason === 'words exhausted'
+      ? 'All words sorted — but the rule is the win.'
+      : 'Out of chances.';
+  }
+
+  // Share grid
+  const grid = document.getElementById('share-grid');
+  grid.innerHTML = '';
+  history.forEach(h => {
+    const pip = document.createElement('div');
+    if ( h.correct &&  h.actualPass) pip.className = 'share-pip pp';
+    if ( h.correct && !h.actualPass) pip.className = 'share-pip fp';
+    if (!h.correct &&  h.actualPass) pip.className = 'share-pip wp-pass';
+    if (!h.correct && !h.actualPass) pip.className = 'share-pip wp-fail';
+    grid.appendChild(pip);
+  });
+  if (reason === 'rule guessed') {
+    const gp = document.createElement('div');
+    gp.className = 'share-pip gp';
+    grid.appendChild(gp);
+    for (let i = 0; i < mistakes; i++) {
+      const bp = document.createElement('div');
+      bp.className = 'share-pip burned';
+      grid.appendChild(bp);
+    }
+  }
+
+  // Pre-fill form with puzzle number — entry.xxx is the Google Form field ID
+  // Puzzle number goes into the "Which puzzle did you just play?" dropdown
+  const feedbackUrl = `${FORM_URL}&entry.1591633300=Puzzle+${currentIdx + 1}`;
+  document.getElementById('btn-feedback').href = feedbackUrl;
+
+  document.getElementById('overlay-result').style.display = 'flex';
+}
+
+// ── BUTTON EVENTS ─────────────────────────────────────────────
+document.getElementById('btn-yes').addEventListener('click', () => tap(true));
+document.getElementById('btn-no').addEventListener('click',  () => tap(false));
+document.getElementById('btn-guess').addEventListener('click', openGuess);
+document.getElementById('btn-cancel-guess').addEventListener('click', closeGuess);
+document.getElementById('btn-submit-guess').addEventListener('click', submitGuess);
+document.getElementById('guess-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitGuess(); });
+document.getElementById('btn-see-result').addEventListener('click', () => { closeGuess(); endGame(true, 'rule guessed'); });
+
+document.getElementById('btn-next-puzzle').addEventListener('click', () => {
+  document.getElementById('overlay-result').style.display = 'none';
+  init((currentIdx + 1) % PUZZLES.length);
+});
+
+document.getElementById('btn-copy').addEventListener('click', () => {
+  const won  = puzzleStates[currentIdx] === 'solved';
+  const pips = history.map(h => {
+    if ( h.correct &&  h.actualPass) return '🟩';
+    if ( h.correct && !h.actualPass) return '🟥';
+    if (!h.correct &&  h.actualPass) return '⬜';
+    if (!h.correct && !h.actualPass) return '🟧';
+  }).join('');
+  const text = `SIEVE puzzle ${currentIdx + 1} ${won ? '✓' : '✗'}\n${pips}${won ? '🟨' : ''}\n[playtest]`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => {
+      document.getElementById('btn-copy').textContent = 'Copied!';
+      setTimeout(() => document.getElementById('btn-copy').textContent = 'Copy result', 2000);
+    });
+  }
+});
+
+// ── SWIPE ─────────────────────────────────────────────────────
+let tx = 0;
+const stage = document.getElementById('stage');
+stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive:true });
+stage.addEventListener('touchend',   e => {
+  if (gameOver) return;
+  const dx = e.changedTouches[0].clientX - tx;
+  if (Math.abs(dx) > 48) tap(dx > 0);
+});
+
+// ── KEYBOARD ─────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (document.getElementById('overlay-guess').style.display  !== 'none') return;
+  if (document.getElementById('overlay-result').style.display !== 'none') return;
+  if (e.key === 'ArrowRight' || e.key === 'y' || e.key === 'Y') tap(true);
+  if (e.key === 'ArrowLeft'  || e.key === 'n' || e.key === 'N') tap(false);
+  if ((e.key === 'g' || e.key === 'G') && !document.getElementById('btn-guess').classList.contains('locked')) openGuess();
+});
+
+// ── BOOT ─────────────────────────────────────────────────────
+init(0);
+</script>
+</body>
+</html>
